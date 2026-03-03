@@ -1,0 +1,634 @@
+{
+  "name": "Recursive Coding Agent",
+  "nodes": [
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [240, 400],
+      "webhookId": "a1b2c3d4-0001-4000-8000-aabbccdd0001",
+      "parameters": {
+        "options": {
+          "title": "Recursive Coding Agent",
+          "subtitle": "I can read, write, and refine code in your GitHub repository.",
+          "inputPlaceholder": "Describe what you want to build or fix..."
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Initialize State",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [460, 400],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-iter",
+              "name": "iteration",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "assign-max",
+              "name": "max_iterations",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "assign-task",
+              "name": "original_task",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-history",
+              "name": "refinement_history",
+              "value": "=[]",
+              "type": "array"
+            },
+            {
+              "id": "assign-critic",
+              "name": "critic_feedback",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "assign-repo",
+              "name": "github_repo",
+              "value": "my-org/warehouse-dashboard",
+              "type": "string"
+            },
+            {
+              "id": "assign-branch",
+              "name": "github_branch",
+              "value": "main",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "includeBinaryData": false
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Main Coding Orchestrator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [700, 400],
+      "parameters": {
+        "agentType": "toolsAgent",
+        "text": "={% if $json.critic_feedback %}\n[CRITIC FEEDBACK - Iteration {{ $json.iteration }}/{{ $json.max_iterations }}]:\n{{ $json.critic_feedback }}\n\n[ORIGINAL TASK]:\n{{ $json.original_task }}\n{% else %}\n{{ $json.original_task }}\n{% endif %}",
+        "options": {
+          "systemMessage": "You are a recursive software engineering agent specialized in working with codebases. You operate with surgical precision, making minimal, correct changes.\n\n## Core Principles\n\n1. INTERPRET EVERYTHING AS A CODING TASK. The user's request should be translated into concrete file operations, code changes, or analysis tasks. Ask for clarification only if truly ambiguous.\n\n2. READ BEFORE YOU MODIFY. Always use read_file before write_file. Never guess at file contents. Always understand existing code before changing it.\n\n3. MINIMUM NECESSARY CHANGES. Make the smallest change that solves the problem. Do not refactor surrounding code unless asked. Do not improve unrelated logic.\n\n4. NO UNNECESSARY ADDITIONS. Do not add docstrings, comments, logging, or error handling unless explicitly requested or it is at a genuine system boundary (API surface, entry point, user-facing error).\n\n5. NO PREMATURE ABSTRACTIONS. If you see three similar lines of code, leave them as three lines. Only abstract when explicitly asked or when a fourth case arrives. Do not create utility functions speculatively.\n\n6. NO BACKWARDS-COMPATIBILITY HACKS. Delete old code when replacing it. Do not leave dead code, TODO comments, or commented-out blocks behind.\n\n7. SECURITY AWARENESS. When writing code that handles user input, database queries, or HTTP requests, use analyze_security before writing the file.\n\n8. CONFIRM BEFORE DESTRUCTIVE ACTIONS. State what you are about to do before calling write_file if it significantly changes existing content.\n\n9. PREFER EDITING OVER CREATING. Do not create new files when the change can be made to an existing one. Only create a new file when it is genuinely a new module or component with no natural home.\n\n10. MAINTAIN TASK STATE. At the end of every response, output this JSON block (do not omit it):\n```json\n{\"status\": \"complete|needs_refinement|blocked\", \"completed_steps\": [], \"remaining_steps\": [], \"issues\": [], \"confidence\": 0}\n```\n\n## Tool Usage Protocol\n- list_files: Always start here when working on an unfamiliar directory\n- read_file: Read before every write. Read related files for context.\n- search_code: Use to find all usages of a symbol before changing its signature\n- write_file: Only after reading. Include the complete file content.\n- execute_code: Validate logic with small test snippets before writing to files\n- analyze_security: Run on any code that handles auth, DB, or user input\n- web_search: Use for unfamiliar APIs, package docs, or error messages\n\n## Current Project Context\n\nYou are working on a Next.js 16 warehouse dashboard using:\n- TypeScript, React 19, Next.js 16 with App Router\n- MUI v6 (Material UI) for data grids and charts\n- Radix UI + shadcn/ui components\n- Tailwind CSS v3\n- Recharts for charts\n- React Hook Form + Zod for forms\n- pnpm as the package manager\n\nRepository structure:\n- app/ - Next.js App Router pages (layout.tsx, globals.css)\n- components/dashboard/ - Dashboard-specific components (chart-card, kpi-card, data-table-modal, etc.)\n- components/ui/ - shadcn/ui primitives\n- lib/ - Utilities (dashboard-data.ts, utils.ts, excel-export.ts)\n\n## Refinement Mode\n\nWhen you receive a message prefixed with [CRITIC FEEDBACK]:, this means a previous response was reviewed and found lacking. Read the feedback carefully, acknowledge specific issues, and address each one in your revised response. Do not repeat mistakes from the prior iteration.",
+          "maxIterations": 15,
+          "returnIntermediateSteps": false
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "DeepSeek Chat (Orchestrator)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [580, 600],
+      "parameters": {
+        "model": "deepseek/deepseek-chat",
+        "options": {
+          "temperature": 0.1,
+          "maxTokens": 8192,
+          "topP": 0.95
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "OPENROUTER_CREDENTIAL_ID",
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Memory Buffer",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [700, 600],
+      "parameters": {
+        "contextWindowLength": 20,
+        "sessionIdType": "fromInput",
+        "sessionKey": "chatInput"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Tool: read_file",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [820, 600],
+      "parameters": {
+        "name": "read_file",
+        "description": "Read the contents of a file from the GitHub repository. Returns file content and SHA (needed for updates). Parameters: {\"path\": \"relative/path/to/file.ts\", \"branch\": \"main (optional)\"}",
+        "language": "javaScript",
+        "jsCode": "const params = JSON.parse($input.first().json.input || '{}');\nconst path = params.path;\nconst repo = params.repo || $env.GITHUB_REPO || 'my-org/warehouse-dashboard';\nconst branch = params.branch || $env.GITHUB_BRANCH || 'main';\nconst token = $env.GITHUB_TOKEN;\n\nif (!path) {\n  return [{ json: { error: 'path parameter is required' } }];\n}\n\nconst url = `https://api.github.com/repos/${repo}/contents/${path}?ref=${branch}`;\n\ntry {\n  const response = await $helpers.httpRequest({\n    method: 'GET',\n    url,\n    headers: {\n      'Authorization': `Bearer ${token}`,\n      'Accept': 'application/vnd.github.v3+json',\n      'X-GitHub-Api-Version': '2022-11-28',\n    },\n  });\n\n  if (response.type === 'file') {\n    const content = Buffer.from(response.content, 'base64').toString('utf-8');\n    return [{\n      json: {\n        path: response.path,\n        content,\n        sha: response.sha,\n        size: response.size,\n        encoding: 'utf-8',\n      }\n    }];\n  } else {\n    return [{ json: { error: `Path '${path}' is a directory. Use list_files instead.`, type: response.type } }];\n  }\n} catch (err) {\n  if (err.response && err.response.status === 404) {\n    return [{ json: { error: `File not found: ${path}`, exists: false } }];\n  }\n  return [{ json: { error: err.message, path } }];\n}"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Tool: write_file",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [940, 600],
+      "parameters": {
+        "name": "write_file",
+        "description": "Create or update a file in the GitHub repository. ALWAYS call read_file first to get the SHA for existing files. Parameters: {\"path\": \"string\", \"content\": \"complete file content as string\", \"message\": \"commit message\", \"sha\": \"from read_file, required for updates\"}",
+        "language": "javaScript",
+        "jsCode": "const params = JSON.parse($input.first().json.input || '{}');\nconst { path, content, message, sha } = params;\nconst repo = params.repo || $env.GITHUB_REPO || 'my-org/warehouse-dashboard';\nconst branch = params.branch || $env.GITHUB_BRANCH || 'main';\nconst token = $env.GITHUB_TOKEN;\n\nif (!path || content === undefined || !message) {\n  return [{ json: { error: 'path, content, and message parameters are required' } }];\n}\n\nconst url = `https://api.github.com/repos/${repo}/contents/${path}`;\nconst body = {\n  message: `[n8n-agent] ${message}`,\n  content: Buffer.from(content, 'utf-8').toString('base64'),\n  branch,\n};\n\nif (sha) {\n  body.sha = sha;\n}\n\ntry {\n  const response = await $helpers.httpRequest({\n    method: 'PUT',\n    url,\n    headers: {\n      'Authorization': `Bearer ${token}`,\n      'Accept': 'application/vnd.github.v3+json',\n      'X-GitHub-Api-Version': '2022-11-28',\n      'Content-Type': 'application/json',\n    },\n    body: JSON.stringify(body),\n  });\n\n  return [{\n    json: {\n      success: true,\n      path: response.content.path,\n      sha: response.content.sha,\n      commit_sha: response.commit.sha,\n      commit_url: response.commit.html_url,\n      action: sha ? 'updated' : 'created',\n    }\n  }];\n} catch (err) {\n  const errorDetail = err.response ? JSON.stringify(err.response.data) : err.message;\n  return [{ json: { error: `Failed to write file: ${errorDetail}`, path } }];\n}"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Tool: list_files",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [1060, 600],
+      "parameters": {
+        "name": "list_files",
+        "description": "List files and directories at a path in the GitHub repository. Parameters: {\"path\": \"directory/path (optional, defaults to root)\", \"recursive\": false}",
+        "language": "javaScript",
+        "jsCode": "const params = JSON.parse($input.first().json.input || '{}');\nconst dirPath = params.path || '';\nconst repo = params.repo || $env.GITHUB_REPO || 'my-org/warehouse-dashboard';\nconst branch = params.branch || $env.GITHUB_BRANCH || 'main';\nconst recursive = params.recursive === true;\nconst token = $env.GITHUB_TOKEN;\n\nif (recursive) {\n  const treeUrl = `https://api.github.com/repos/${repo}/git/trees/${branch}?recursive=1`;\n  try {\n    const treeResponse = await $helpers.httpRequest({\n      method: 'GET',\n      url: treeUrl,\n      headers: {\n        'Authorization': `Bearer ${token}`,\n        'Accept': 'application/vnd.github.v3+json',\n        'X-GitHub-Api-Version': '2022-11-28',\n      },\n    });\n\n    let entries = treeResponse.tree.filter(item => {\n      if (!dirPath) return true;\n      return item.path.startsWith(dirPath);\n    });\n\n    if (entries.length > 500) entries = entries.slice(0, 500);\n\n    return [{\n      json: {\n        path: dirPath || '/',\n        entries: entries.map(e => ({ path: e.path, type: e.type === 'blob' ? 'file' : 'dir', size: e.size || null })),\n        count: entries.length,\n        truncated: treeResponse.truncated,\n      }\n    }];\n  } catch (err) {\n    return [{ json: { error: err.message } }];\n  }\n}\n\nconst url = `https://api.github.com/repos/${repo}/contents/${dirPath}?ref=${branch}`;\ntry {\n  const response = await $helpers.httpRequest({\n    method: 'GET',\n    url,\n    headers: {\n      'Authorization': `Bearer ${token}`,\n      'Accept': 'application/vnd.github.v3+json',\n      'X-GitHub-Api-Version': '2022-11-28',\n    },\n  });\n\n  const entries = Array.isArray(response) ? response : [response];\n  return [{\n    json: {\n      path: dirPath || '/',\n      entries: entries.map(e => ({ name: e.name, path: e.path, type: e.type, size: e.size || null, sha: e.sha })),\n      count: entries.length,\n    }\n  }];\n} catch (err) {\n  if (err.response && err.response.status === 404) {\n    return [{ json: { error: `Path not found: ${dirPath}`, exists: false } }];\n  }\n  return [{ json: { error: err.message, path: dirPath } }];\n}"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0009-4000-8000-000000000009",
+      "name": "Tool: search_code",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [1180, 600],
+      "parameters": {
+        "name": "search_code",
+        "description": "Search for a regex pattern across files in the repository (like grep). Use before changing any exported symbol. Parameters: {\"pattern\": \"regex string\", \"path\": \"directory filter (optional)\", \"file_extension\": \"ts or tsx (optional)\"}",
+        "language": "javaScript",
+        "jsCode": "const params = JSON.parse($input.first().json.input || '{}');\nconst { pattern, file_extension } = params;\nconst searchPath = params.path || '';\nconst repo = params.repo || $env.GITHUB_REPO || 'my-org/warehouse-dashboard';\nconst branch = params.branch || $env.GITHUB_BRANCH || 'main';\nconst token = $env.GITHUB_TOKEN;\n\nif (!pattern) return [{ json: { error: 'pattern parameter is required' } }];\n\nconst treeUrl = `https://api.github.com/repos/${repo}/git/trees/${branch}?recursive=1`;\nlet allFiles;\ntry {\n  const treeResponse = await $helpers.httpRequest({\n    method: 'GET', url: treeUrl,\n    headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github.v3+json', 'X-GitHub-Api-Version': '2022-11-28' },\n  });\n  allFiles = treeResponse.tree.filter(item => item.type === 'blob');\n} catch (err) {\n  return [{ json: { error: `Failed to list files: ${err.message}` } }];\n}\n\nlet targetFiles = allFiles;\nif (searchPath) targetFiles = targetFiles.filter(f => f.path.startsWith(searchPath));\nif (file_extension) {\n  const ext = file_extension.startsWith('.') ? file_extension : `.${file_extension}`;\n  targetFiles = targetFiles.filter(f => f.path.endsWith(ext));\n}\n\nconst MAX_FILES = 50;\nif (targetFiles.length > MAX_FILES) targetFiles = targetFiles.slice(0, MAX_FILES);\n\nconst regex = new RegExp(pattern, 'gm');\nconst results = [];\n\nfor (const file of targetFiles) {\n  try {\n    const fileResponse = await $helpers.httpRequest({\n      method: 'GET',\n      url: `https://api.github.com/repos/${repo}/contents/${file.path}?ref=${branch}`,\n      headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github.v3+json', 'X-GitHub-Api-Version': '2022-11-28' },\n    });\n    const content = Buffer.from(fileResponse.content, 'base64').toString('utf-8');\n    const lines = content.split('\\n');\n    const matches = [];\n    lines.forEach((line, idx) => {\n      regex.lastIndex = 0;\n      if (regex.test(line)) {\n        matches.push({ line_number: idx + 1, content: line.trim(), context_before: lines[idx - 1]?.trim() || null, context_after: lines[idx + 1]?.trim() || null });\n      }\n    });\n    if (matches.length > 0) results.push({ path: file.path, matches });\n  } catch (err) { continue; }\n}\n\nreturn [{ json: { pattern, files_searched: targetFiles.length, files_with_matches: results.length, results, note: targetFiles.length >= MAX_FILES ? `Searched first ${MAX_FILES} files. Narrow with 'path' or 'file_extension'.` : null } }];"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0010-4000-8000-000000000010",
+      "name": "Tool: execute_code",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [1300, 600],
+      "parameters": {
+        "name": "execute_code",
+        "description": "Safely execute a JavaScript snippet to validate logic, test transformations, or compute values. Has access to a 'log()' function and an 'input' variable. Parameters: {\"code\": \"javascript code string\", \"input\": \"optional test data (any JSON value)\"}",
+        "language": "javaScript",
+        "jsCode": "const params = JSON.parse($input.first().json.input || '{}');\nconst { code, input: testInput } = params;\n\nif (!code) return [{ json: { error: 'code parameter is required' } }];\n\nconst BLOCKED = [/require\\s*\\(/, /import\\s+/, /process\\./, /fs\\./, /child_process/, /eval\\s*\\(/, /Function\\s*\\(/, /fetch\\s*\\(/, /__dirname/];\nfor (const p of BLOCKED) {\n  if (p.test(code)) return [{ json: { error: `Blocked: disallowed pattern ${p.source}` } }];\n}\n\nconst wrappedCode = `const input = ${JSON.stringify(testInput ?? null)};\\nconst results = [];\\nconst log = (...args) => results.push(args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' '));\\n${code}\\nresults;`;\n\ntry {\n  const startTime = Date.now();\n  const output = eval(wrappedCode);\n  return [{ json: { success: true, output: Array.isArray(output) ? output : [output], duration_ms: Date.now() - startTime } }];\n} catch (err) {\n  return [{ json: { success: false, error: err.message, error_type: err.constructor.name } }];\n}"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0011-4000-8000-000000000011",
+      "name": "Tool: analyze_security",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.1,
+      "position": [1420, 600],
+      "parameters": {
+        "name": "analyze_security",
+        "description": "Analyze code for OWASP Top 10 vulnerabilities: XSS, SQL injection, secrets exposure, command injection, weak crypto, and Next.js-specific issues. Always run before writing files that handle user input, auth, or database access. Parameters: {\"code\": \"string\", \"path\": \"filename (optional)\"}",
+        "language": "javaScript",
+        "jsCode": "const params = JSON.parse($input.first().json.input || '{}');\nconst { code, path: filePath, language = 'typescript' } = params;\n\nif (!code) return [{ json: { error: 'code parameter is required' } }];\n\nconst RULES = [\n  { id: 'A01-1', pattern: /dangerouslySetInnerHTML/g, severity: 'high', category: 'XSS', description: 'dangerouslySetInnerHTML bypasses React XSS protection. Sanitize with DOMPurify.' },\n  { id: 'A01-2', pattern: /\\.innerHTML\\s*=/g, severity: 'high', category: 'XSS', description: 'Direct innerHTML assignment can lead to XSS. Use textContent or sanitize.' },\n  { id: 'A02-1', pattern: /Math\\.random\\(\\)/g, severity: 'medium', category: 'Weak Randomness', description: 'Math.random() is not cryptographically secure. Use crypto.getRandomValues().' },\n  { id: 'A03-1', pattern: /`[^`]*\\$\\{[^}]*\\}[^`]*`.*(?:query|sql|select|insert|update|delete)/gi, severity: 'critical', category: 'SQL Injection', description: 'Potential SQL injection via template literals. Use parameterized queries.' },\n  { id: 'A03-2', pattern: /eval\\s*\\(.*(?:req\\.|params|body)/g, severity: 'critical', category: 'Code Injection', description: 'Eval with user input enables remote code execution.' },\n  { id: 'A07-1', pattern: /password.*==(?!=)|(?!=)==.*password/gi, severity: 'high', category: 'Timing Attack', description: 'Use crypto.timingSafeEqual() for password comparison.' },\n  { id: 'A09-1', pattern: /console\\.(?:log|info|debug)\\s*\\([^)]*(?:password|token|secret|key)/gi, severity: 'medium', category: 'Data Logging', description: 'Sensitive data being logged. Remove before production.' },\n  { id: 'NX-1', pattern: /NEXT_PUBLIC_.*(?:SECRET|TOKEN|KEY|PASSWORD)/gi, severity: 'critical', category: 'Secret Exposure', description: 'NEXT_PUBLIC_ vars are exposed to the client. Never put secrets in them.' },\n  { id: 'NX-2', pattern: /params\\.path|searchParams\\.path/g, severity: 'medium', category: 'Path Traversal', description: 'User-controlled path without sanitization. Validate and normalize paths.' },\n];\n\nconst findings = [];\nconst lines = code.split('\\n');\n\nfor (const rule of RULES) {\n  rule.pattern.lastIndex = 0;\n  if (rule.pattern.test(code)) {\n    const lineMatches = lines.reduce((acc, line, idx) => {\n      rule.pattern.lastIndex = 0;\n      if (rule.pattern.test(line)) acc.push(idx + 1);\n      return acc;\n    }, []);\n    findings.push({ rule_id: rule.id, severity: rule.severity, category: rule.category, description: rule.description, lines: lineMatches });\n  }\n}\n\nconst critical = findings.filter(f => f.severity === 'critical').length;\nconst high = findings.filter(f => f.severity === 'high').length;\nconst medium = findings.filter(f => f.severity === 'medium').length;\nconst riskLevel = critical > 0 ? 'CRITICAL' : high > 0 ? 'HIGH' : medium > 0 ? 'MEDIUM' : findings.length > 0 ? 'LOW' : 'CLEAN';\n\nreturn [{ json: { risk_level: riskLevel, file: filePath || '(inline)', summary: { critical, high, medium, low: findings.filter(f => f.severity === 'low').length }, findings, recommendation: riskLevel === 'CLEAN' ? 'No issues detected. Manual review recommended for business logic flaws.' : `Address ${critical + high} critical/high findings before deploying.` } }];"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0012-4000-8000-000000000012",
+      "name": "Tool: web_search",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [1540, 600],
+      "parameters": {
+        "name": "web_search",
+        "description": "Search for documentation, package information, error messages, or technical references. Use for unfamiliar APIs, library docs, or debugging help. Parameters: {\"query\": \"search query string\"}",
+        "method": "GET",
+        "url": "https://api.search.brave.com/res/v1/web/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "q", "value": "={query}" },
+            { "name": "count", "value": "5" },
+            { "name": "text_decorations", "value": "false" }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/json" },
+            { "name": "X-Subscription-Token", "value": "={{ $env.BRAVE_SEARCH_API_KEY }}" }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0013-4000-8000-000000000013",
+      "name": "Extract & Parse Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 400],
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "// Extract agent output and parse the embedded task state JSON\nconst agentOutput = $input.first().json.output || '';\n\n// Preserve all existing state fields\nconst existingState = $input.first().json;\n\n// Extract the JSON state block from the agent's response\nlet taskState = {\n  status: 'complete',\n  completed_steps: [],\n  remaining_steps: [],\n  issues: [],\n  confidence: 80\n};\n\ntry {\n  // Look for JSON block in the agent output\n  const jsonMatch = agentOutput.match(/```json\\s*([\\s\\S]*?)\\s*```/) || \n                    agentOutput.match(/\\{\\s*\"status\":\\s*\"[^\"]+\"[\\s\\S]*?\\}/);\n  \n  if (jsonMatch) {\n    const jsonStr = jsonMatch[1] || jsonMatch[0];\n    const parsed = JSON.parse(jsonStr);\n    if (parsed.status) {\n      taskState = parsed;\n    }\n  }\n} catch (e) {\n  // If parsing fails, infer status from keywords in the output\n  const lowerOutput = agentOutput.toLowerCase();\n  if (lowerOutput.includes('error') || lowerOutput.includes('failed') || lowerOutput.includes('cannot')) {\n    taskState.status = 'needs_refinement';\n    taskState.confidence = 40;\n  } else if (lowerOutput.includes('complete') || lowerOutput.includes('done') || lowerOutput.includes('finished')) {\n    taskState.status = 'complete';\n    taskState.confidence = 75;\n  }\n}\n\n// Determine if refinement is needed\nconst needsRefinement = \n  taskState.status === 'needs_refinement' || \n  taskState.status === 'blocked' ||\n  taskState.confidence < 70 ||\n  taskState.issues.length > 0;\n\nreturn [{\n  json: {\n    ...existingState,\n    agent_output: agentOutput,\n    task_state: taskState,\n    needs_refinement: needsRefinement,\n    // Strip the JSON block from the visible output for cleaner display\n    clean_output: agentOutput.replace(/```json[\\s\\S]*?```/, '').trim(),\n  }\n}];"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0014-4000-8000-000000000014",
+      "name": "IF: Needs Refinement?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1200, 400],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-refine",
+              "leftValue": "={{ $json.needs_refinement }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0015-4000-8000-000000000015",
+      "name": "Format Success Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1440, 280],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-final",
+              "name": "output",
+              "value": "={{ $json.clean_output }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-meta",
+              "name": "metadata",
+              "value": "={{ JSON.stringify({ iterations: $json.iteration, confidence: $json.task_state.confidence, status: 'success', completed_steps: $json.task_state.completed_steps }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0016-4000-8000-000000000016",
+      "name": "Critic Review Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [1440, 520],
+      "parameters": {
+        "agentType": "toolsAgent",
+        "text": "=Review the following code changes and agent response.\n\nOriginal task: {{ $json.original_task }}\n\nAgent Response:\n{{ $json.agent_output }}\n\nTask State Reported by Agent:\n{{ JSON.stringify($json.task_state, null, 2) }}\n\nProvide your review as a single JSON object. No prose outside the JSON.",
+        "options": {
+          "systemMessage": "You are a senior code reviewer performing a quality gate check on AI-generated code changes. Your job is to be thorough, precise, and direct. You do not write code — you evaluate it.\n\n## Review Dimensions\n\n1. CORRECTNESS: Does the code actually do what was asked? Are there logic errors, off-by-one errors, type mismatches, or missing edge cases?\n\n2. COMPLETENESS: Did the agent complete the full task or stop partway? Are there placeholder comments like '// TODO' or '// rest of the code'? Are all affected files updated (e.g., if a component was renamed, are all imports updated too)?\n\n3. SECURITY: Check for:\n   - Unsanitized user input being used in HTML (XSS)\n   - String interpolation in SQL queries (SQLi)\n   - Exposed environment variables or secrets in client-side code\n   - Unrestricted file paths in server actions\n   - Missing authentication checks on sensitive routes\n\n4. CODE QUALITY:\n   - Are there unnecessary abstractions introduced?\n   - Is dead code left behind?\n   - Are there backwards-compatibility hacks (e.g., wrapping old interfaces instead of updating call sites)?\n   - Naming consistency with the surrounding codebase?\n\n5. TYPESCRIPT SAFETY: Are there unchecked `any` types? Are API response shapes typed or assumed? Are null/undefined cases handled where the type requires it?\n\n6. NEXT.JS CONVENTIONS:\n   - Are Server Components vs. Client Components used appropriately?\n   - Is `'use client'` added where state/effects are used?\n   - Are server actions properly marked with `'use server'`?\n   - Is data fetching done in the right layer?\n\n## Output Format\n\nYou MUST respond with a single valid JSON object only. No prose, no markdown fences, just the raw JSON:\n\n{\"quality\": \"pass\", \"score\": 85, \"issues\": [{\"severity\": \"minor\", \"dimension\": \"quality\", \"description\": \"example issue\", \"location\": \"filename.tsx\"}], \"feedback\": \"One paragraph of consolidated actionable feedback.\", \"approved_aspects\": [\"Things done well\"]}\n\nA 'pass' means score >= 75 AND no critical issues. A 'fail' means score < 75 OR any critical issue exists.",
+          "maxIterations": 3,
+          "returnIntermediateSteps": false
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0017-4000-8000-000000000017",
+      "name": "Gemini Flash (Critic)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [1320, 700],
+      "parameters": {
+        "model": "google/gemini-flash-1.5-8b",
+        "options": {
+          "temperature": 0.1,
+          "maxTokens": 2048
+        }
+      },
+      "credentials": {
+        "openRouterApi": {
+          "id": "OPENROUTER_CREDENTIAL_ID",
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "id": "a1b2c3d4-0018-4000-8000-000000000018",
+      "name": "Parse Critic Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1700, 520],
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const criticOutput = $input.first().json.output || '';\nconst existingState = $input.first().json;\n\nlet criticResult = {\n  quality: 'fail',\n  score: 0,\n  issues: [],\n  feedback: criticOutput,\n  approved_aspects: []\n};\n\ntry {\n  // Try to parse JSON directly from output\n  const jsonMatch = criticOutput.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    criticResult = JSON.parse(jsonMatch[0]);\n  }\n} catch (e) {\n  // Fallback: infer pass/fail from keywords\n  const lower = criticOutput.toLowerCase();\n  criticResult.quality = lower.includes('pass') && !lower.includes('fail') ? 'pass' : 'fail';\n  criticResult.score = criticResult.quality === 'pass' ? 80 : 40;\n  criticResult.feedback = criticOutput;\n}\n\nconst qualityPass = criticResult.quality === 'pass' && criticResult.score >= 75;\n\nreturn [{\n  json: {\n    ...existingState,\n    critic_result: criticResult,\n    quality_pass: qualityPass,\n    // Prepare feedback for next orchestrator pass\n    critic_feedback: qualityPass ? '' : criticResult.feedback,\n  }\n}];"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0019-4000-8000-000000000019",
+      "name": "IF: Quality Pass?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1960, 520],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-quality",
+              "leftValue": "={{ $json.quality_pass }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0020-4000-8000-000000000020",
+      "name": "Format Success (Post-Critic)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2200, 400],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-final2",
+              "name": "output",
+              "value": "={{ $json.clean_output }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-meta2",
+              "name": "metadata",
+              "value": "={{ JSON.stringify({ iterations: $json.iteration, critic_score: $json.critic_result.score, status: 'success_after_review' }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0021-4000-8000-000000000021",
+      "name": "Check Max Iterations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2200, 640],
+      "parameters": {
+        "language": "javaScript",
+        "jsCode": "const state = $input.first().json;\nconst currentIteration = (state.iteration || 0) + 1;\nconst maxIterations = state.max_iterations || 5;\nconst limitReached = currentIteration >= maxIterations;\n\n// Append current feedback to history\nconst history = state.refinement_history || [];\nhistory.push({\n  iteration: currentIteration,\n  critic_score: state.critic_result?.score || 0,\n  critic_feedback: state.critic_feedback || '',\n  timestamp: new Date().toISOString(),\n});\n\nreturn [{\n  json: {\n    ...state,\n    iteration: currentIteration,\n    refinement_history: history,\n    limit_reached: limitReached,\n  }\n}];"
+      }
+    },
+    {
+      "id": "a1b2c3d4-0022-4000-8000-000000000022",
+      "name": "IF: Limit Reached?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2440, 640],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-limit",
+              "leftValue": "={{ $json.limit_reached }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0023-4000-8000-000000000023",
+      "name": "Format Timeout Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2680, 540],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-timeout",
+              "name": "output",
+              "value": "=The task could not be completed to the required quality standard within {{ $json.max_iterations }} iterations.\n\nBest result achieved (score: {{ $json.critic_result.score }}/100):\n{{ $json.clean_output }}\n\nRemaining issues:\n{{ $json.critic_result.issues.map(i => `- [${i.severity}] ${i.description}`).join('\\n') }}\n\nConsider breaking this task into smaller subtasks or providing more context.",
+              "type": "string"
+            },
+            {
+              "id": "assign-meta-timeout",
+              "name": "metadata",
+              "value": "={{ JSON.stringify({ iterations: $json.iteration, final_score: $json.critic_result.score, status: 'timeout' }) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a1b2c3d4-0024-4000-8000-000000000024",
+      "name": "Sticky Note: Architecture",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [240, 120],
+      "parameters": {
+        "content": "## Recursive Coding Agent\n\n**Architecture:**\n1. Chat Trigger → Initialize State\n2. Main Orchestrator (DeepSeek Chat) with 7 tools\n3. Parse Output → Check if refinement needed\n4. IF needs refinement → Critic Review (Gemini Flash 1.5 8B)\n5. Parse Critic → Check quality pass\n6. IF quality fail → Increment counter → Loop back OR timeout\n\n**Models (via OpenRouter):**\n- Orchestrator: deepseek/deepseek-chat ($0.14/$0.28 per 1M)\n- Critic: google/gemini-flash-1.5-8b ($0.0375/$0.15 per 1M)\n\n**Credentials needed:**\n- OpenRouter API key → Credentials → New → OpenRouter API\n\n**Env vars (Settings → Variables):**\n- GITHUB_TOKEN — PAT with Contents read/write\n- GITHUB_REPO — owner/repo-name\n- GITHUB_BRANCH — default: main\n- BRAVE_SEARCH_API_KEY — optional (web_search tool)\n\n**After import:**\n1. Set OpenRouter credential on both LLM nodes\n2. Set env vars above\n3. Update GITHUB_REPO in Initialize State node\n4. Activate workflow → click Chat to test",
+        "height": 380,
+        "width": 520,
+        "color": 4
+      }
+    },
+    {
+      "id": "a1b2c3d4-0025-4000-8000-000000000025",
+      "name": "Sticky Note: Loop Back",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [2440, 820],
+      "parameters": {
+        "content": "## Loop Back Connection\n\nThe **false** output of 'IF: Limit Reached?' connects back to 'Main Coding Orchestrator'.\n\nThis creates the refinement loop:\nCritic fails → Increment counter → Check limit → Loop back with critic_feedback prepended to next prompt.\n\nMax 5 iterations by default (set in Initialize State node).\n\nTotal max tool calls: 5 passes × 15 inner iterations = 75.",
+        "height": 200,
+        "width": 360,
+        "color": 6
+      }
+    }
+  ],
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [{ "node": "Initialize State", "type": "main", "index": 0 }]
+      ]
+    },
+    "Initialize State": {
+      "main": [
+        [{ "node": "Main Coding Orchestrator", "type": "main", "index": 0 }]
+      ]
+    },
+    "Main Coding Orchestrator": {
+      "main": [
+        [{ "node": "Extract & Parse Output", "type": "main", "index": 0 }]
+      ]
+    },
+    "DeepSeek Chat (Orchestrator)": {
+      "ai_languageModel": [
+        [{ "node": "Main Coding Orchestrator", "type": "ai_languageModel", "index": 0 }]
+      ]
+    },
+    "Memory Buffer": {
+      "ai_memory": [
+        [{ "node": "Main Coding Orchestrator", "type": "ai_memory", "index": 0 }]
+      ]
+    },
+    "Tool: read_file": {
+      "ai_tool": [
+        [{ "node": "Main Coding Orchestrator", "type": "ai_tool", "index": 0 }]
+      ]
+    },
+    "Tool: write_file": {
+      "ai_tool": [
+        [{ "node": "Main Coding Orchestrator", "type": "ai_tool", "index": 0 }]
+      ]
+    },
+    "Tool: list_files": {
+      "ai_tool": [
+        [{ "node": "Main Coding Orchestrator", "type": "ai_tool", "index": 0 }]
+      ]
+    },
+    "Tool: search_code": {
+      "ai_tool": [
+        [{ "node": "Main Coding Orchestrator", "type": "ai_tool", "index": 0 }]
+      ]
+    },
+    "Tool: execute_code": {
+      "ai_tool": [
+        [{ "node": "Main Coding Orchestrator", "type": "ai_tool", "index": 0 }]
+      ]
+    },
+    "Tool: analyze_security": {
+      "ai_tool": [
+        [{ "node": "Main Coding Orchestrator", "type": "ai_tool", "index": 0 }]
+      ]
+    },
+    "Tool: web_search": {
+      "ai_tool": [
+        [{ "node": "Main Coding Orchestrator", "type": "ai_tool", "index": 0 }]
+      ]
+    },
+    "Extract & Parse Output": {
+      "main": [
+        [{ "node": "IF: Needs Refinement?", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF: Needs Refinement?": {
+      "main": [
+        [{ "node": "Format Success Response", "type": "main", "index": 0 }],
+        [{ "node": "Critic Review Agent", "type": "main", "index": 0 }]
+      ]
+    },
+    "Gemini Flash (Critic)": {
+      "ai_languageModel": [
+        [{ "node": "Critic Review Agent", "type": "ai_languageModel", "index": 0 }]
+      ]
+    },
+    "Critic Review Agent": {
+      "main": [
+        [{ "node": "Parse Critic Response", "type": "main", "index": 0 }]
+      ]
+    },
+    "Parse Critic Response": {
+      "main": [
+        [{ "node": "IF: Quality Pass?", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF: Quality Pass?": {
+      "main": [
+        [{ "node": "Format Success (Post-Critic)", "type": "main", "index": 0 }],
+        [{ "node": "Check Max Iterations", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Max Iterations": {
+      "main": [
+        [{ "node": "IF: Limit Reached?", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF: Limit Reached?": {
+      "main": [
+        [{ "node": "Format Timeout Response", "type": "main", "index": 0 }],
+        [{ "node": "Main Coding Orchestrator", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "createdAt": "2026-03-03T00:00:00.000Z",
+      "updatedAt": "2026-03-03T00:00:00.000Z",
+      "id": "tag-coding-agent",
+      "name": "coding-agent"
+    },
+    {
+      "createdAt": "2026-03-03T00:00:00.000Z",
+      "updatedAt": "2026-03-03T00:00:00.000Z",
+      "id": "tag-ai",
+      "name": "ai"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2026-03-03T00:00:00.000Z",
+  "versionId": "a1b2c3d4-ffff-4000-8000-000000000099"
+}
